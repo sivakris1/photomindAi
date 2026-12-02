@@ -66,7 +66,7 @@ export const semanticSearch = async (req, res) => {
       .map((photo) => {
         // Visual CLIP Score (0 to 100) 
         const clipRaw = calculateCosineSimilarity(queryEmbedding, photo.embedding);
-        const clipScore = Number((clipRaw * 100).toFixed(2));
+        const clipScore = Number(((photo.vectorScore || 0) * 100).toFixed(2));
         // Lexical OCR Score (0 to 100) 
         const ocrText = (photo.extractedText || '').toLowerCase();
         let ocrScore = 0;
