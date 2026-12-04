@@ -1,9 +1,9 @@
 import React from 'react';
-import { Sparkles, Plus } from 'lucide-react';
+import { Sparkles, Plus, LogOut } from 'lucide-react';
 
-const NavBar = ({onOpenUpload}) => {
+const NavBar = ({ onOpenUpload, user, onLogout }) => {
   return (
-      <header className="navbar">
+    <header className="navbar">
       <div className="nav-brand">
         <div className="logo-icon">
           <Sparkles size={22} className="sparkle-anim" />
@@ -13,12 +13,19 @@ const NavBar = ({onOpenUpload}) => {
           <p className="subtitle">Semantic Image Search Engine</p>
         </div>
       </div>
-      <button className="btn-primary" onClick={onOpenUpload}>
-        <Plus size={18} />
-        <span>Upload Photo</span>
-      </button>
-    </header>
-  )
-}
 
-export default NavBar
+      <div className="nav-actions">
+        {user && <span className="user-greeting">Hi, {user.name}</span>}
+        <button className="btn-primary" onClick={onOpenUpload}>
+          <Plus size={18} />
+          <span>Upload Photo</span>
+        </button>
+        <button className="btn-secondary" onClick={onLogout} title="Logout">
+          <LogOut size={18} />
+        </button>
+      </div>
+    </header>
+  );
+};
+
+export default NavBar;

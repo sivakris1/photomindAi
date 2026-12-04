@@ -12,6 +12,7 @@ import {
 } from "./api/api";
 import { Image as ImageIcon, Loader2 } from "lucide-react";
 import "./App.css";
+import AuthForm from "./components/AuthForm.jsx";
 
 export default function App() {
   const [photos, setPhotos] = useState([]);
@@ -22,6 +23,28 @@ export default function App() {
   const [activeQuery, setActiveQuery] = useState("");
   const [errorMsg, setErrorMsg] = useState("");
 
+  const [token, setToken] = useState(() => localStorage.getItem("token"));
+const [user, setUser] = useState(() => {
+  const saved = localStorage.getItem("user");
+  return saved ? JSON.parse(saved) : null;
+});
+
+const handleAuthSuccess = ({ token: newToken, user: newUser }) => {
+  localStorage.setItem("token", newToken);
+  localStorage.setItem("user", JSON.stringify(newUser));
+  setToken(newToken);
+  setUser(newUser);
+};
+
+const handleLogout = () => {
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
+  setToken(null);
+  setUser(null);
+  setPhotos([]);
+  setActiveQuery("");
+};
+
   const loadGallery = async () => {
     try {
       setIsLoading(true);
@@ -29,20 +52,22 @@ export default function App() {
       const data = await fetchPhotos();
       setPhotos(data);
       setActiveQuery("");
-    } catch (error) {
-      console.error("Failed to load photos:", error);
-      setErrorMsg(
-        "Could not connect to the backend server. Make sure node server.js is running.",
-      );
-    } finally {
+    }  catch (error) {
+  if (error.response?.status === 401) {
+    handleLogout();
+    return;
+  }
+  console.error("Failed to load photos:", error);
+  setErrorMsg("Could not connect to the backend server. Make sure node server.js is running.");
+} finally {
       setIsLoading(false);
     }
   };
 
 
-  useEffect(()=>{
-    loadGallery();
-  },[])
+  useEffect(() => {
+  if (token) loadGallery();
+}, [token]);
 
    const handleSearch = async (query) => {
     try {
@@ -79,7 +104,7 @@ export default function App() {
 
   const handleUpload = async(file, title) => {
     try {
-        setIsLoading(true);
+        setIsUploading(true);
         setErrorMsg('')
         await uploadPhoto(file, title);
         await loadGallery();
@@ -104,10 +129,14 @@ export default function App() {
     }
   }
 
+  if (!token) {
+  return <AuthForm onAuthSuccess={handleAuthSuccess} />;
+}
+
    return (
     <div className="app-container">
       {/* Navbar with brand & Upload button */}
-      <Navbar onOpenUpload={() => setIsUploadOpen(true)} />
+      <Navbar onOpenUpload={() => setIsUploadOpen(true)} user={user} onLogout={handleLogout} />
       {/* Main Content */}
       <main className="main-content">
         {/* Search Hero Area */}
