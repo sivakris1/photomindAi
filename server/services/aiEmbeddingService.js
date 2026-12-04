@@ -264,6 +264,8 @@
 // }
 
 
+import axios from 'axios';
+import fs from 'fs';
 import { execFile } from 'child_process';
 import { promisify } from 'util';
 import path from 'path';
@@ -272,6 +274,27 @@ import { fileURLToPath } from 'url';
 const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const WORKER_PATH = path.join(__dirname, 'clipWorker.js');
+const GEMINI_EMBED_URL =
+  'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-2:embedContent';
+
+async function callGeminiEmbed(parts, taskType) {
+  const response = await axios.post(
+    GEMINI_EMBED_URL,
+    {
+      model: 'models/gemini-embedding-2',
+      content: { parts },
+      taskType,
+      outputDimensionality: 512,
+    },
+    {
+      headers: {
+        'x-goog-api-key': process.env.GEMINI_API_KEY,
+        'Content-Type': 'application/json',
+      },
+    }
+  );
+  return response.data.embedding.values;
+}
 
 async function runClipWorker(mode, input) {
   const { stdout } = await execFileAsync(
@@ -286,10 +309,19 @@ async function runClipWorker(mode, input) {
 }
 
 export async function getTextEmbedding(text) {
+  if (process.env.GEMINI_API_KEY) {
+    return callGeminiEmbed([{ text }], 'RETRIEVAL_QUERY');
+  }
   return runClipWorker('text', text);
 }
 
 export async function getImageEmbedding(imagePath) {
+  if (process.env.GEMINI_API_KEY) {
+    const ext = path.extname(imagePath).toLowerCase();
+    const mimeType = ext === '.png' ? 'image/png' : 'image/jpeg';
+    const data = fs.readFileSync(imagePath).toString('base64');
+    return callGeminiEmbed([{ inlineData: { mimeType, data } }], 'RETRIEVAL_DOCUMENT');
+  }
   return runClipWorker('image', imagePath);
 }
 
