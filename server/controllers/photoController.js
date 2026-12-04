@@ -13,10 +13,8 @@ export const uploadPhoto = async (req, res) => {
 
     console.log(`📸 Processing image: ${req.file.originalname}`);
 
-    const [embedding, extractedText] = await Promise.all([
-      getImageEmbedding(req.file.path),
-      extractTextFromImage(req.file.path)
-    ]);
+    const embedding = await getImageEmbedding(req.file.path);
+const extractedText = await extractTextFromImage(req.file.path);
 
     const newPhoto = new Photo({
       user: req.user.id,

@@ -181,74 +181,116 @@
 
 
 
-import axios from 'axios';
-import fs from 'fs';
+// import axios from 'axios';
+// import fs from 'fs';
 
-const MODEL_NAME = 'Xenova/clip-vit-base-patch32';
-const JINA_API_URL = 'https://api.jina.ai/v1/embeddings';
+// const MODEL_NAME = 'Xenova/clip-vit-base-patch32';
+// const JINA_API_URL = 'https://api.jina.ai/v1/embeddings';
 
-let tokenizer = null;
-let textModel = null;
-let processor = null;
-let visionModel = null;
+// let tokenizer = null;
+// let textModel = null;
+// let processor = null;
+// let visionModel = null;
 
-async function callJinaClip(inputItem) {
-  const response = await axios.post(
-    JINA_API_URL,
-    {
-      model: 'jina-clip-v2',
-      dimensions: 512,
-      normalized: true,
-      embedding_type: 'float',
-      input: [inputItem],
-    },
-    {
-      headers: {
-        Authorization: `Bearer ${process.env.JINA_API_KEY}`,
-        'Content-Type': 'application/json',
-      },
-    }
+// async function callJinaClip(inputItem) {
+//   const response = await axios.post(
+//     JINA_API_URL,
+//     {
+//       model: 'jina-clip-v2',
+//       dimensions: 512,
+//       normalized: true,
+//       embedding_type: 'float',
+//       input: [inputItem],
+//     },
+//     {
+//       headers: {
+//         Authorization: `Bearer ${process.env.JINA_API_KEY}`,
+//         'Content-Type': 'application/json',
+//       },
+//     }
+//   );
+//   return response.data.data[0].embedding;
+// }
+
+// async function loadLocalTextModel() {
+//   if (!tokenizer || !textModel) {
+//     const { AutoTokenizer, CLIPTextModelWithProjection } = await import('@xenova/transformers');
+//     tokenizer = await AutoTokenizer.from_pretrained(MODEL_NAME);
+//     textModel = await CLIPTextModelWithProjection.from_pretrained(MODEL_NAME);
+//   }
+// }
+
+// async function loadLocalVisionModel() {
+//   if (!processor || !visionModel) {
+//     const { AutoProcessor, CLIPVisionModelWithProjection } = await import('@xenova/transformers');
+//     processor = await AutoProcessor.from_pretrained(MODEL_NAME);
+//     visionModel = await CLIPVisionModelWithProjection.from_pretrained(MODEL_NAME);
+//   }
+// }
+
+// export async function getTextEmbedding(text) {
+//   if (process.env.JINA_API_KEY) {
+//     return callJinaClip({ text });
+//   }
+//   await loadLocalTextModel();
+//   const text_inputs = tokenizer(text, { padding: true, truncation: true });
+//   const { text_embeds } = await textModel(text_inputs);
+//   return Array.from(text_embeds.data);
+// }
+
+// export async function getImageEmbedding(imagePath) {
+//   if (process.env.JINA_API_KEY) {
+//     const base64 = fs.readFileSync(imagePath).toString('base64');
+//     return callJinaClip({ image: base64 });
+//   }
+//   await loadLocalVisionModel();
+//   const { RawImage } = await import('@xenova/transformers');
+//   const image = await RawImage.fromURL(imagePath);
+//   const image_inputs = await processor(image);
+//   const { image_embeds } = await visionModel(image_inputs);
+//   return Array.from(image_embeds.data);
+// }
+
+// export function calculateCosineSimilarity(vectorA, vectorB) {
+//   if (!vectorA || !vectorB || vectorA.length !== vectorB.length) return 0;
+//   let dotProduct = 0, normA = 0, normB = 0;
+//   for (let i = 0; i < vectorA.length; i++) {
+//     dotProduct += vectorA[i] * vectorB[i];
+//     normA += vectorA[i] * vectorA[i];
+//     normB += vectorB[i] * vectorB[i];
+//   }
+//   if (normA === 0 || normB === 0) return 0;
+//   return dotProduct / (Math.sqrt(normA) * Math.sqrt(normB));
+// }
+
+
+import { execFile } from 'child_process';
+import { promisify } from 'util';
+import path from 'path';
+import { fileURLToPath } from 'url';
+
+const execFileAsync = promisify(execFile);
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const WORKER_PATH = path.join(__dirname, 'clipWorker.js');
+
+async function runClipWorker(mode, input) {
+  const { stdout } = await execFileAsync(
+    process.execPath,
+    ['--max-old-space-size=256', WORKER_PATH, mode, input],
+    { maxBuffer: 10 * 1024 * 1024 }
   );
-  return response.data.data[0].embedding;
-}
-
-async function loadLocalTextModel() {
-  if (!tokenizer || !textModel) {
-    const { AutoTokenizer, CLIPTextModelWithProjection } = await import('@xenova/transformers');
-    tokenizer = await AutoTokenizer.from_pretrained(MODEL_NAME);
-    textModel = await CLIPTextModelWithProjection.from_pretrained(MODEL_NAME);
-  }
-}
-
-async function loadLocalVisionModel() {
-  if (!processor || !visionModel) {
-    const { AutoProcessor, CLIPVisionModelWithProjection } = await import('@xenova/transformers');
-    processor = await AutoProcessor.from_pretrained(MODEL_NAME);
-    visionModel = await CLIPVisionModelWithProjection.from_pretrained(MODEL_NAME);
-  }
+  const marker = '__VECTOR__';
+  const idx = stdout.lastIndexOf(marker);
+  if (idx === -1) throw new Error('CLIP worker did not return a vector');
+  return JSON.parse(stdout.slice(idx + marker.length));
 }
 
 export async function getTextEmbedding(text) {
-  if (process.env.JINA_API_KEY) {
-    return callJinaClip({ text });
-  }
-  await loadLocalTextModel();
-  const text_inputs = tokenizer(text, { padding: true, truncation: true });
-  const { text_embeds } = await textModel(text_inputs);
-  return Array.from(text_embeds.data);
+  return runClipWorker('text', text);
 }
 
 export async function getImageEmbedding(imagePath) {
-  if (process.env.JINA_API_KEY) {
-    const base64 = fs.readFileSync(imagePath).toString('base64');
-    return callJinaClip({ image: base64 });
-  }
-  await loadLocalVisionModel();
-  const { RawImage } = await import('@xenova/transformers');
-  const image = await RawImage.fromURL(imagePath);
-  const image_inputs = await processor(image);
-  const { image_embeds } = await visionModel(image_inputs);
-  return Array.from(image_embeds.data);
+  return runClipWorker('image', imagePath);
 }
 
 export function calculateCosineSimilarity(vectorA, vectorB) {
