@@ -19,6 +19,7 @@ export const uploadPhoto = async (req, res) => {
     ]);
 
     const newPhoto = new Photo({
+      user: req.user.id,
       title: req.body.title || req.file.originalname,
       filename: req.file.filename,
       filepath: req.file.path,
@@ -50,7 +51,7 @@ export const uploadPhoto = async (req, res) => {
 
 export const getAllPhotos = async(req,res) =>{
     try {
-        const photos = await Photo.find().select('-embedding').sort({ createdAt : -1});
+        const photos = await Photo.find({ user: req.user.id }).select('-embedding').sort({ createdAt: -1 });
         res.json({photos})
     } catch (error) {
           console.error('Fetch Photos Error:', error);
@@ -60,7 +61,7 @@ export const getAllPhotos = async(req,res) =>{
 
 export const deletePhoto = async(req, res) => {
     try {
-        const photo = await Photo.findById(req.params.id);
+        const photo = await Photo.findOne({ _id: req.params.id, user: req.user.id });
 
         if(!photo){
              return res.status(404).json({ error: 'Photo not found' });
