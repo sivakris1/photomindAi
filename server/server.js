@@ -3,6 +3,7 @@ import cors from 'cors';
 import dotenv from 'dotenv';
 import mongoose from 'mongoose';
 import path from 'path';
+import authRoutes from './routes/authRoutes.js';
 
 import Photo from './models/Photo.js';
 import upload from './middleware/uploadMiddleware.js';
@@ -28,7 +29,7 @@ app.use(express.json());
 // Serve uploaded images statically
 app.use('/uploads', express.static(path.resolve('uploads')));
 
-
+app.use('/api/auth', authRoutes);
 app.use('/api/photos', photoRoutes);
 app.use('/api/ai', aiRoutes);
 
@@ -41,7 +42,6 @@ app.get('/api/health', (req, res) => {
   });
 });
 
-app.use('/api/photos', photoRoutes);
 
 // MongoDB Connection
 const MONGO_URI = process.env.MONGO_URI || 'mongodb://localhost:27017/photomind';
