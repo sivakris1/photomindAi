@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import Photo from "../models/Photo.js";
 import {
   calculateCosineSimilarity,
@@ -27,13 +28,14 @@ export const semanticSearch = async (req, res) => {
 
     const vectorCandidates = await Photo.aggregate([
       {
-        $vectorSearch : {
-          index: "photomind",
-          path: "embedding",
-          queryVector: queryEmbedding,
-          numCandidates: 100, 
-          limit: 20  
-        }
+        $vectorSearch: {
+  index: "photomind",
+  path: "embedding",
+  queryVector: queryEmbedding,
+  filter: { user: new mongoose.Types.ObjectId(req.user.id) },
+  numCandidates: 100,
+  limit: 20
+}
       },
       {
         $project: {
@@ -123,13 +125,13 @@ catch (error) {
 
 export const findSimilarPhotos = async (req, res) => {
   try {
-    const targetPhoto = await Photo.findById(req.params.id);
+    const targetPhoto = await Photo.findOne({ _id: req.params.id, user: req.user.id });
 
     if (!targetPhoto) {
       return res.status(404).json({ error: "Target photo not found" });
     }
 
-    const otherPhotos = await Photo.find({ _id: { $ne: targetPhoto.id } });
+    const otherPhotos = await Photo.find({ _id: { $ne: targetPhoto._id }, user: req.user.id });
 
     const similarPhotos = otherPhotos
       .map((photo) => {
